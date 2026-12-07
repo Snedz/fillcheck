@@ -67,3 +67,16 @@ export async function recentTrades(pool: string): Promise<PoolTrade[]> {
     fromAmount: Number(t.attributes.from_token_amount), toAmount: Number(t.attributes.to_token_amount), volumeUsd: Number(t.attributes.volume_in_usd),
   }));
 }
+
+/** Highest-liquidity Solana pool that pairs `mint` against a quote mint (USDC/USDT/wSOL), for wallet-mode scoring. */
+export async function topPoolFor(mint: string, quote: string): Promise<PoolInfo | null> {
+  const j = await cg(`/networks/solana/tokens/${mint}/pools`, { page: 1 });
+  for (const d of j?.data ?? []) {
+    const strip = (id: string) => id.replace(/^solana_/, "");
+    const b = strip(d.relationships.base_token.data.id), q = strip(d.relationships.quote_token.data.id);
+    if ((b === mint && q === quote) || (q === mint && b === quote)) {
+      return { address: d.attributes.address, name: d.attributes.name, dex: d.relationships?.dex?.data?.id ?? "?", base: b, quote: q, reserveUsd: Number(d.attributes.reserve_in_usd) };
+    }
+  }
+  return null;
+}

@@ -23,7 +23,7 @@ for (const t of trades) {
     const s = direct ? owner! : leg;
     const candles = await minuteCandles(pool, s.ts + 60, 3);
     const sc = scoreSwap(s, info.base, info.quote, candles);
-    rows.push(sc ? { tx: t.tx.slice(0, 10), level: direct ? "wallet" : "pool-leg", side: sc.side, fill: sc.fill.toFixed(4), minuteClose: sc.ref.toFixed(4), costBps: sc.costBps.toFixed(1), band: sc.bandBps.map((x) => x.toFixed(1)).join("..") , notional: sc.notionalQuote.toFixed(2), cost: sc.costQuote.toFixed(4) } : { tx: t.tx.slice(0, 10), note: "different pair route" });
+    rows.push(sc ? { tx: t.tx.slice(0, 10), level: direct ? "wallet" : "pool-leg", side: sc.side, fill: sc.fill.toFixed(4), minuteClose: sc.ref.toFixed(4), costBps: sc.costBps.toFixed(1) + (sc.outlier ? " (outlier, excluded)" : ""), band: sc.bandBps.map((x) => x.toFixed(1)).join("..") , notional: sc.notionalQuote.toFixed(2), cost: sc.costQuote.toFixed(4) } : { tx: t.tx.slice(0, 10), note: "different pair route" });
   } catch (e) { rows.push({ tx: t.tx.slice(0, 10), note: (e as Error).message }); }
 }
 console.table(rows);

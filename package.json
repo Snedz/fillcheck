@@ -1,2 +1,10 @@
-{ "name": "longtail-fillcheck", "private": true, "type": "module",
-  "scripts": { "dry": "node scripts/dry-pull.ts", "test": "node --test tests/*.test.ts" } }
+{
+  "name": "longtail-fillcheck",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dry": "node scripts/dry-pull.ts",
+    "test": "node --test tests/*.test.ts",
+    "start": "node server.ts"
+  }
+}

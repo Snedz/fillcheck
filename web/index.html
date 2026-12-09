@@ -1,0 +1,32 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fillcheck: what did your Solana swaps really cost?</title>
+<style>
+:root{color-scheme:dark}body{margin:0;font:15px/1.5 system-ui,sans-serif;background:#0b0d12;color:#e8ebf2}
+main{max-width:980px;margin:0 auto;padding:32px 20px}h1{font-size:28px;margin:0 0 4px}.sub{color:#9aa4b8;margin:0 0 24px}
+form{display:flex;gap:8px;flex-wrap:wrap}input{flex:1;min-width:280px;padding:12px;border-radius:8px;border:1px solid #2a3142;background:#121622;color:inherit;font:inherit}
+button{padding:12px 16px;border-radius:8px;border:0;background:#7c5cff;color:#fff;font:inherit;cursor:pointer}button.alt{background:#232a3d}
+.card{background:#121622;border:1px solid #2a3142;border-radius:12px;padding:16px;margin:16px 0}
+.big{font-size:34px;font-weight:700}.pos{color:#ff7a7a}.neg{color:#5ee0a0}small,.muted{color:#9aa4b8}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:right;padding:6px 8px;border-bottom:1px solid #20263a}th:first-child,td:first-child,th:nth-child(2),td:nth-child(2){text-align:left}
+a{color:#a99bff}footer{margin-top:28px;color:#9aa4b8;font-size:13px}
+</style></head><body><main>
+<h1>Fillcheck</h1>
+<p class="sub">Paste a Solana wallet. We re-read each swap from chain and compare the fill with the pool's own minute candle. Hidden cost in bps and dollars, with the minute's high/low as an honest uncertainty band.</p>
+<form id="f"><input id="w" placeholder="Solana wallet address" autocomplete="off" spellcheck="false"><button>Check swaps</button><button type="button" class="alt" id="ph">Use Phantom address</button></form>
+<div id="out"></div>
+<footer>Read-only: no signing, no transactions, no keys. Data by <a href="https://www.coingecko.com/en/api">CoinGecko API</a> (onchain OHLCV). Solana RPC reads via public endpoints. <span id="src"></span></footer>
+</main>
+<script>
+const $=id=>document.getElementById(id), out=$('out');
+$('ph').onclick=async()=>{const p=window.phantom?.solana||window.solana;if(!p){out.innerHTML='<div class="card">Phantom not found. Paste an address instead.</div>';return}
+ try{const r=await p.connect({onlyIfTrusted:false});$('w').value=r.publicKey.toString();}catch(e){out.innerHTML='<div class="card">Wallet connect cancelled.</div>'}};
+$('f').onsubmit=async e=>{e.preventDefault();const w=$('w').value.trim();if(!w)return;out.innerHTML='<div class="card muted">Reading swaps from chain and CoinGecko minute candles (about 20-60 s)...</div>';
+ try{const r=await fetch('/api/check?wallet='+encodeURIComponent(w));const j=await r.json();if(!r.ok)throw new Error(j.error||r.status);render(j)}catch(err){out.innerHTML='<div class="card">Error: '+String(err.message).replace(/</g,'&lt;')+'</div>'}};
+function render(j){const s=j.summary;$('src').textContent='Source: '+j.source+'.';
+ const usd=s.totalCostUsd;const cls=usd>0?'pos':'neg';
+ let h=`<div class="card"><div class="muted">Estimated hidden cost vs pool minute close (${s.scored} scored swaps)</div><div class="big ${cls}">${s.weightedBps.toFixed(1)} bps</div><div class="muted">${usd>=0?'paid':'saved'} about $${Math.abs(usd).toFixed(2)} in USD (USDC/USDT-quoted swaps only) &middot; inside the minute's high/low range on ${s.inBandPct.toFixed(0)}% of swaps &middot; ${s.outliers} outlier(s) excluded, ${s.skipped-s.outliers} not scored</div></div>`;
+ h+='<div class="card"><table><tr><th>Tx</th><th>Pool</th><th>Side</th><th>Fill</th><th>Minute close</th><th>Cost (bps)</th><th>Band (bps)</th></tr>';
+ for(const r of j.rows){if(r.score){const c=r.score;h+=`<tr><td><a target="_blank" href="https://solscan.io/tx/${r.sig}">${r.sig.slice(0,8)}</a></td><td>${r.pool}</td><td>${c.side}</td><td>${c.fill.toFixed(4)}</td><td>${c.ref.toFixed(4)}</td><td>${c.costBps.toFixed(1)}${c.outlier?' (outlier)':''}</td><td>${c.bandBps.map(x=>x.toFixed(1)).join(' .. ')}${c.closed?'':' *'}</td></tr>`}else{h+=`<tr><td><a target="_blank" href="https://solscan.io/tx/${r.sig}">${r.sig.slice(0,8)}</a></td><td colspan="6" class="muted">${r.note}</td></tr>`}}
+ h+='</table><p class="muted">* candle still open. Positive cost = worse than the minute close. The band shows the minute high/low: inside one minute the exact price is unknowable, so we report the range, not a point claim.</p></div>';
+ out.innerHTML=h}
+</script></body></html>

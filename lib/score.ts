@@ -6,7 +6,9 @@
 import type { Candle } from "./coingecko.ts";
 import type { Swap } from "./swap.ts";
 
-export interface Score { side: "buy" | "sell"; fill: number; ref: number; costBps: number; bandBps: [number, number]; inRange: boolean; notionalQuote: number; costQuote: number; candleT: number; closed: boolean }
+export interface Score { side: "buy" | "sell"; fill: number; ref: number; costBps: number; bandBps: [number, number]; inRange: boolean; notionalQuote: number; costQuote: number; candleT: number; closed: boolean; outlier: boolean }
+
+export const OUTLIER_BPS = 500;
 
 export function scoreSwap(s: Swap, base: string, quote: string, candles: Candle[]): Score | null {
   let side: "buy" | "sell", baseAmt: number, quoteAmt: number;
@@ -21,5 +23,8 @@ export function scoreSwap(s: Swap, base: string, quote: string, candles: Candle[
   return {
     side, fill, ref: c.c, costBps: bps(c.c), bandBps: [Math.min(b1, b2), Math.max(b1, b2)],
     inRange: fill >= c.l && fill <= c.h, notionalQuote: quoteAmt, costQuote: (bps(c.c) / 1e4) * quoteAmt, candleT: c.t, closed: c.t + 60 <= Math.floor(Date.now() / 1000),
+    // |cost| over 500 bps vs the pool's own minute means the wallet's net legs are not one clean fill on this pool
+    // (multi-hop route, dust, rent noise). Flagged and excluded from totals instead of reported as a fake cost.
+    outlier: Math.abs(bps(c.c)) > OUTLIER_BPS,
   };
 }

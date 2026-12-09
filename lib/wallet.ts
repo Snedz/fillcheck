@@ -19,7 +19,7 @@ export function pairOf(s: Swap): { base: string; quote: string } | null {
   return null; // token<->token: no single quote leg, not scored
 }
 
-export interface Row { sig: string; ts: number; pool?: string; score?: Score; note?: string }
+export interface Row { sig: string; ts: number; pool?: string; quote?: string; score?: Score; note?: string }
 
 export async function checkWallet(owner: string, limit = 20): Promise<Row[]> {
   const sigs: any[] = await getSigs(owner, limit);
@@ -37,14 +37,15 @@ export async function checkWallet(owner: string, limit = 20): Promise<Row[]> {
       const candles = await minuteCandles(pool.address, s.ts + 120, 4);
       // pool base may be the quote mint; scoreSwap needs the pool's own base/quote orientation
       const score = scoreSwap(s, pool.base, pool.quote, candles);
-      rows.push(score ? { sig: g.signature, ts: s.ts, pool: pool.name, score } : { sig: g.signature, ts: s.ts, note: "no candle" });
+      rows.push(score ? { sig: g.signature, ts: s.ts, pool: pool.name, quote: pool.quote, score } : { sig: g.signature, ts: s.ts, note: "no candle" });
     } catch (e) { rows.push({ sig: g.signature, ts: 0, note: (e as Error).message }); }
   }
   return rows;
 }
 
 export function summarize(rows: Row[]) {
-  const sc = rows.filter((r) => r.score).map((r) => r.score!);
+  const sc = rows.filter((r) => r.score && !r.score.outlier).map((r) => r.score!);
   const usd = sc.reduce((a, s) => a + s.costQuote, 0), notional = sc.reduce((a, s) => a + s.notionalQuote, 0);
-  return { scored: sc.length, skipped: rows.length - sc.length, weightedBps: notional ? (usd / notional) * 1e4 : 0, inBandPct: sc.length ? (sc.filter((s) => s.inRange).length / sc.length) * 100 : 0 };
+  return { scored: sc.length, skipped: rows.length - sc.length, // not swaps, unpriceable, or flagged outliers
+    outliers: rows.filter((r) => r.score?.outlier).length, totalCostUsd: rows.filter((r) => r.score && !r.score.outlier && (r.quote === USDC || r.quote === USDT)).reduce((a, r) => a + r.score!.costQuote, 0), weightedBps: notional ? (usd / notional) * 1e4 : 0, inBandPct: sc.length ? (sc.filter((s) => s.inRange).length / sc.length) * 100 : 0 };
 }
